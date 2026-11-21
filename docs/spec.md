@@ -21,7 +21,7 @@ This is v1.0. Every decision in Section 15 is frozen; changes go through the mai
 | Version | Date | Change | Author |
 | --- | --- | --- | --- |
 | 0.9 | 2026-11-01 | Initial spec-freeze draft from the approved proposal | Team |
-| 1.0 | 2026-11-21 | Froze all decisions. D9 is now a 16-step divider; dropped `row_len` (92 signal pins); E4M3 moved to future work; accuracy target set; dot-product details added from the RTL | Person A |
+| 1.0 | 2026-11-21 | Froze all decisions. Added the Softermax engine interface and the measured latency. D9 is now a 16-step divider; dropped `row_len` (92 signal pins); E4M3 moved to future work; accuracy target set; dot-product details added from the RTL | Person A |
 
 ## 2. Introduction
 
@@ -268,6 +268,20 @@ Python reference: `Rm = (1 << 30) // M`.
 
 Pipeline: exp2, then a 2-stage multiply, then shift-round-saturate, about 4 stages. Storage is 128 × 8 = 1,024 flops (decision D4).
 
+**Engine interface (`softermax_engine`, Person B).** The ports are fixed by `rtl/mxattn_top.v`. `tb/softermax_engine_stub.v` has the same ports and timing and stands in until the engine is ready.
+
+| Port | Dir | Width | Meaning |
+| --- | --- | --- | --- |
+| `clk`, `rst_n` | in | 1, 1 | Clock; synchronized active-low reset |
+| `clear` | in | 1 | One-cycle pulse at the start of each row: forget m and S |
+| `s_valid`, `s` | in | 1, 8 | Pass 1: one Q6.2 score; consecutive scores are at least 8 cycles apart |
+| `fin_start` | in | 1 | One-cycle pulse, at least 8 cycles after the last `s_valid`: compute k and Rm |
+| `fin_done` | out | 1 | One-cycle pulse when k and Rm are ready |
+| `p_valid`, `p_s` | in | 1, 8 | Pass 2: the stored scores in key order, one per cycle, no gaps |
+| `o_valid`, `o_prob` | out | 1, 8 | One UQ1.7 result per `p_valid`, in the same order, fixed latency, no gaps |
+
+The engine does not handle NaN: the top level forces every output to 0 when `flag_nan` is set. Golden model: `model/softermax.py`.
+
 ## 11. Control and exception handling
 
 A five-state FSM runs each row in a straight line and returns to IDLE. Every error still finishes the row, sets a flag and never hangs the core.
@@ -295,17 +309,17 @@ After reset, all state and flags are 0 and `in_ready` = 1.
 
 ## 12. Performance and latency
 
-At 200 MHz the core produces one score every 8 cycles (25 million scores/s, 1.6 GMAC/s). A 128-key row finishes in about 1,184 cycles, or 5.9 µs.
+At 200 MHz the core produces one score every 8 cycles (25 million scores/s, 1.6 GMAC/s). A 128-key row takes 1,198 cycles, or 6.0 µs (measured in simulation with the stub engine).
 
 | Phase | Cycles | N = 128 |
 | --- | --- | --- |
 | Query load | 8 | 8 |
 | Keys | 8N | 1,024 |
-| Pipeline drain and reciprocal | about 24: 6 to drain, 16 divider steps, 2 to normalize and start (confirm in RTL) | 24 |
+| Drain, reciprocal, pass-2 pipeline | 14 to drain, about 18 for the divider, about 6 for the buffer read and pass-2 pipeline | about 38 |
 | Output | N | 128 |
-| Total | 8 + 9N + about 24 | about 1,184 |
+| Total | 8 + 9N + about 38 | 1,198 (measured) |
 
-Input stalls during finalize and output, about 13% of a 128-key row. Overlapping the next query load with output is a possible later optimization, not in v1.0.
+Input stalls during finalize and output, about 14% of a 128-key row. Overlapping the next query load with output is a possible later optimization, not in v1.0.
 
 ## 13. Implementation constraints and PPA targets
 
