@@ -218,3 +218,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Generated test vectors (rebuild with model/gen_mx_dot_vectors.py)
+vectors/*.hex
+vectors/*.vh
+
+# Waveforms
+*.vcd
+*.fst
