@@ -156,7 +156,8 @@ module mx_dot_unit (
     // S4: block accumulator; hand both blocks to the score converter
     // ---------------------------------------------------------------------
     reg  signed [20:0] acc;
-    wire signed [20:0] acc_next = (s3_idx[1:0] == 2'd0) ? s3_sum : acc + s3_sum;
+    wire signed [20:0] s3_sum21 = {{2{s3_sum[18]}}, s3_sum};   // sign-extend to 21 bits
+    wire signed [20:0] acc_next = (s3_idx[1:0] == 2'd0) ? s3_sum21 : acc + s3_sum21;
     wire               blk_done = s3_valid & (s3_idx[1:0] == 2'd3);
 
     reg signed [20:0] p0_hold;             // block 0 waits here for block 1

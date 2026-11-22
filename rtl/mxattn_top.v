@@ -22,7 +22,9 @@ module mxattn_top (
     input  wire [7:0]  scale_in,
     input  wire        load_query,
     input  wire        row_last,
+    /* verilator lint_off UNUSEDSIGNAL */
     input  wire        fmt_sel,      // reserved for E4M3 (future work); ignored
+    /* verilator lint_on UNUSEDSIGNAL */
     output wire        out_valid,
     output wire [7:0]  out_prob,
     output wire        out_last,

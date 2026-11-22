@@ -13,7 +13,7 @@ python3 model/gen_top_vectors.py --seed "$SEED"
 
 RTL="rtl/mxattn_top.v rtl/ctrl_fsm.v rtl/score_buf.v rtl/mx_dot_unit.v rtl/score_conv.v"
 if [ -f rtl/softermax_engine.v ]; then
-    ENGINE="rtl/softermax_engine.v"; DEFS="-DFULL"; echo "engine: rtl/softermax_engine.v (full check)"
+    ENGINE="rtl/softermax_engine.v rtl/exp2q.v rtl/recip_div.v"; DEFS="-DFULL"; echo "engine: rtl/softermax_engine.v (full check)"
 else
     ENGINE="tb/softermax_engine_stub.v"; DEFS=""; echo "engine: test stub (checks data movement, not probabilities)"
 fi

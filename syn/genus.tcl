@@ -3,20 +3,22 @@
 # Reports go to syn/reports/, the netlist, SDC and SDF to syn/outputs/ (never committed).
 
 # ---- edit these three lines -------------------------------------------------
-set TOP       mx_dot_unit                       ;# or mxattn_top for the whole core
+set TOP       mx_dot_unit                       ;# mx_dot_unit, softermax_engine, mxattn_top, or softermax (baseline)
 set LIB_DIR   /path/to/your/65nm/stdcell/lib    ;# your lab's library folder
 set LIB_FILES {typical.lib}                     ;# the typical-corner .lib file name
 # -----------------------------------------------------------------------------
 
-set SRCS(mx_dot_unit) {mx_dot_unit.v score_conv.v}
-set SRCS(mxattn_top)  {mxattn_top.v ctrl_fsm.v score_buf.v mx_dot_unit.v score_conv.v softermax_engine.v}
+set SRCS(mx_dot_unit)      {mx_dot_unit.v score_conv.v}
+set SRCS(softermax_engine) {softermax_engine.v exp2q.v recip_div.v}
+set SRCS(mxattn_top)       {mxattn_top.v ctrl_fsm.v score_buf.v mx_dot_unit.v score_conv.v softermax_engine.v exp2q.v recip_div.v}
+set SRCS(softermax)        {softermax.v}        ;# Rohith's plain three-pass softmax: the report's baseline (SystemVerilog)
 
 file mkdir reports outputs logs
 
 set_db init_lib_search_path $LIB_DIR
 set_db init_hdl_search_path ../rtl
 read_libs $LIB_FILES
-read_hdl $SRCS($TOP)
+if {$TOP eq "softermax"} { read_hdl -sv $SRCS($TOP) } else { read_hdl $SRCS($TOP) }
 elaborate $TOP
 check_design -unresolved
 read_sdc constraints.sdc

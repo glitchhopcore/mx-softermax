@@ -64,6 +64,9 @@ module ctrl_fsm #(
     localparam [2:0] IDLE = 3'd0, LOAD_Q = 3'd1, KEYS = 3'd2,
                      DRAIN = 3'd3, RECIP = 3'd4, OUTPUT = 3'd5;
 
+    localparam integer DRAIN_LAST_I = DRAIN_CYCLES - 1;
+    localparam [3:0]   DRAIN_LAST   = DRAIN_LAST_I[3:0];
+
     reg [2:0] state;
     reg [2:0] beat_cnt;     // position of the next beat within its vector
     reg [7:0] n_scores;     // scores stored this row, 0 to 128
@@ -154,7 +157,7 @@ module ctrl_fsm #(
                     end
                     DRAIN: begin
                         drain_cnt <= drain_cnt + 4'd1;
-                        if (drain_cnt == DRAIN_CYCLES - 1) begin
+                        if (drain_cnt == DRAIN_LAST) begin
                             if (n_scores == 8'd0) begin
                                 flag_len <= 1'b1;                     // no complete key
                                 state    <= IDLE;

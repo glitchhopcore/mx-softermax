@@ -30,7 +30,7 @@ module score_conv (
     output reg                out_sat
 );
 
-    localparam integer SHIFT_OFFSET = 251;
+    localparam signed [10:0] SHIFT_OFFSET = 11'sd251;
 
     // ---------------------------------------------------------------------
     // align: returns {sat, sticky, T[31:0]}
@@ -39,6 +39,7 @@ module score_conv (
         input signed [20:0] p;
         input        [8:0]  e;
         reg signed [10:0] sh;
+        reg signed [10:0] nsh;      // -sh, the right-shift amount
         reg        [4:0]  n;        // right-shift amount, clamped to 21
         reg signed [51:0] wide;     // p << sh for sh <= 31
         reg signed [20:0] rs;
@@ -59,7 +60,8 @@ module score_conv (
                         align = {1'b1, 1'b0, (p[20] ? 32'h8000_0000 : 32'h7FFF_FFFF)};
                 end
             end else begin
-                n    = (-sh > 21) ? 5'd21 : (-sh);
+                nsh  = -sh;
+                n    = (nsh > 11'sd21) ? 5'd21 : nsh[4:0];
                 rs   = p >>> n;
                 mask = (22'd1 << n) - 22'd1;
                 align = {1'b0, |({p[20], p} & mask), {{11{rs[20]}}, rs}};
