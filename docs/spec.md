@@ -12,9 +12,9 @@ This is v1.0. Every decision in Section 15 is frozen; changes go through the mai
 | --- | --- |
 | Document ID | ATTN-MAS-001 |
 | Design | MX-Quantized Attention-Score Pipeline |
-| Version | 1.1 (decisions frozen at 1.0) |
+| Version | 1.0 (frozen) |
 | Technology | 65 nm course PDK, standard cells only |
-| Owners | Person A: all RTL (dot product, Softermax engine, control, top level), Python models, maintainer · Person B (Rohith): plain-softmax baseline for the report · Person C: report, physical design |
+| Owners | Person A: dot product, Python models, maintainer · Person B (Rohith): Softermax · Person C: control, top level, physical design |
 
 **Revision history**
 
@@ -22,7 +22,6 @@ This is v1.0. Every decision in Section 15 is frozen; changes go through the mai
 | --- | --- | --- | --- |
 | 0.9 | 2026-11-01 | Initial spec-freeze draft from the approved proposal | Team |
 | 1.0 | 2026-11-21 | Froze all decisions. Added the Softermax engine interface and the measured latency. D9 is now a 16-step divider; dropped `row_len` (92 signal pins); E4M3 moved to future work; accuracy target set; dot-product details added from the RTL | Person A |
-| 1.1 | 2026-11-22 | Softermax engine implemented (`exp2q`, `recip_div`, `softermax_engine`); pipeline depths and latency now measured from the full RTL | Person A |
 
 ## 2. Introduction
 
@@ -243,7 +242,7 @@ Pass 1 keeps a running integer max and running sum as each score arrives. Pass 2
 | 2 | 1.414214 | 46341 |
 | 3 | 1.681793 | 55109 |
 
-**Pass 1, once per score (every 8 cycles; the RTL takes 2: stage A computes c, m', the shift and the exponent argument, stage B updates S)**
+**Pass 1, once per score (every 8 cycles)**
 
 1. Write s into score buffer entry i (8 bits).
 2. c = ceil(s / 4) = (s + 3) >>> 2 (7-bit signed).
@@ -252,7 +251,7 @@ Pass 1 keeps a running integer max and running sum as each score arrives. Pass 2
 
 Because m is an integer, rescaling S when the max grows is a pure right shift. That is the reason the max is rounded up to an integer.
 
-**Finalize (`fin_done` 17 cycles after `fin_start`: 1 to normalize, 16 divider steps)**
+**Finalize (about 18 cycles after the pipeline drains)**
 
 1. Leading-one detect S (23 bits), position p from 14 to 22; k = p - 15.
 2. M = S normalized to UQ1.15, taking 16 bits from the leading one, truncated. M is 32,768 to 65,535 (1.0 to just under 2.0).
@@ -267,9 +266,9 @@ Python reference: `Rm = (1 << 30) // M`.
 3. p_i = RNE(P >> (23 + k)), saturated to 128, in UQ1.7.
 4. If `flag_nan` is set, p_i = 0.
 
-Pipeline: exp2, then the 16 × 16 multiply, then shift-round-saturate: 3 stages, so each output appears 3 cycles after its `p_valid`. Storage is 128 × 8 = 1,024 flops (decision D4). Modules: `rtl/exp2q.v` (shared by both passes), `rtl/recip_div.v`, `rtl/softermax_engine.v`.
+Pipeline: exp2, then a 2-stage multiply, then shift-round-saturate, about 4 stages. Storage is 128 × 8 = 1,024 flops (decision D4).
 
-**Engine interface (`rtl/softermax_engine.v`).** The ports are fixed by `rtl/mxattn_top.v`. `tb/softermax_engine_stub.v` has the same ports and timing; it stood in before the engine existed and is kept as a reference.
+**Engine interface (`softermax_engine`, Person B).** The ports are fixed by `rtl/mxattn_top.v`. `tb/softermax_engine_stub.v` has the same ports and timing and stands in until the engine is ready.
 
 | Port | Dir | Width | Meaning |
 | --- | --- | --- | --- |
@@ -310,15 +309,15 @@ After reset, all state and flags are 0 and `in_ready` = 1.
 
 ## 12. Performance and latency
 
-At 200 MHz the core produces one score every 8 cycles (25 million scores/s, 1.6 GMAC/s). A 128-key row takes 1,196 cycles, or 6.0 µs (measured in simulation of the full RTL).
+At 200 MHz the core produces one score every 8 cycles (25 million scores/s, 1.6 GMAC/s). A 128-key row takes 1,198 cycles, or 6.0 µs (measured in simulation with the stub engine).
 
 | Phase | Cycles | N = 128 |
 | --- | --- | --- |
 | Query load | 8 | 8 |
 | Keys | 8N | 1,024 |
-| Drain, reciprocal, pass-2 pipeline | 14 to drain, 18 to normalize and divide, 4 for the buffer read and pass-2 pipeline | 36 |
+| Drain, reciprocal, pass-2 pipeline | 14 to drain, about 18 for the divider, about 6 for the buffer read and pass-2 pipeline | about 38 |
 | Output | N | 128 |
-| Total | 8 + 9N + 36 | 1,196 (measured) |
+| Total | 8 + 9N + about 38 | 1,198 (measured) |
 
 Input stalls during finalize and output, about 14% of a 128-key row. Overlapping the next query load with output is a possible later optimization, not in v1.0.
 
@@ -333,7 +332,7 @@ The design is small (about 2,000 flops), so with 92 signal pins the die is likel
 | SDC | Input and output delay 1.5 ns (30%); clock uncertainty 0.25 ns. Lab defaults override these if they differ (Person C checks) |
 | Reset | Asynchronous assert, synchronous de-assert, 2-flop synchronizer |
 | I/O | 92 signal pads plus power and ground pads |
-| Storage | 2,238 flops in generic synthesis: query 528, score buffer 1,024, the rest pipeline and state (Softermax engine 181) |
+| Storage estimate | About 2,000 flops: query 528, score buffer 1,024, pipeline and state about 450 |
 | Power | From VCD or SAIF activity of a 128-key row at 200 MHz, typical corner |
 | Sign-off | STA clean at target, DRC and LVS clean, gate-level simulation passes |
 | Reported results | Layout area, Fmax, power, numerical accuracy; synthesis-level comparison with a naive three-pass softmax |
@@ -347,7 +346,7 @@ Every block is checked bit-exact against the Python model. The full core is then
 | Unit | Dot product + score converter | Random MX vectors; crafted exponent extremes | Bit-exact scores and flags |
 | Unit | exp2q | All d from -256 to 0 (exhaustive) | Bit-exact |
 | Unit | Reciprocal divider | All 32,768 values of M (exhaustive) | Bit-exact against floor(2^30 / M) |
-| Unit | Softermax | Rows of 1 to 128 scores; crafted orders; exact rounding ties to even and to odd codes | Bit-exact outputs, plus m, S, k and Rm at `fin_done` |
+| Unit | Softermax | Rows of 1, 16, 64, 128 scores; crafted orders | Bit-exact |
 | Top | Full core | Rows of 1/16/64/128, random and GPT-2 Q/K; protocol tests | Bit-exact outputs and flags |
 | Gate | Netlist with SDF | Top-level regression subset | Same outputs as RTL |
 | Accuracy | Python model | 10,000 random rows plus GPT-2 rows | Hardware error at most 1 output step (1/128) against a float base-2 softmax of the same Q6.2 scores. End-to-end error against exact scores is reported, with no target, because rounding scores to 0.25 dominates it |
