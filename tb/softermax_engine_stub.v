@@ -1,7 +1,8 @@
 `timescale 1ns/1ps
 // ============================================================================
-// softermax_engine (TEST STUB) : stands in for Person B's engine so the
-// controller, buffer and top level can be tested now. NOT the real engine.
+// softermax_engine (TEST STUB) : stood in for the real engine so the
+// controller, buffer and top level could be tested first. NOT the real engine;
+// kept as a reference for the interface.
 //
 // It honours the engine interface and timing contract (spec section 10):
 //   clear      1-cycle pulse at the start of each row

@@ -7,7 +7,7 @@
 //   clear        1-cycle pulse at the start of each row
 //   s_valid, s   pass 1: one Q6.2 score, at least 8 cycles apart
 //   fin_start    1-cycle pulse, at least 8 cycles after the last s_valid
-//   fin_done     1-cycle pulse when k and Rm are ready (18 cycles later)
+//   fin_done     1-cycle pulse when k and Rm are ready (17 cycles later)
 //   p_valid, p_s pass 2: stored scores in key order, one per cycle, no gaps
 //   o_valid, o_prob  one UQ1.7 result per p_valid, 3 cycles later, no gaps
 //

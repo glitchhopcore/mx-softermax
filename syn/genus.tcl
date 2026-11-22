@@ -1,12 +1,15 @@
 # Cadence Genus synthesis at 200 MHz.
-# Run from the syn/ folder:   genus -files genus.tcl -log logs/genus
-# Reports go to syn/reports/, the netlist, SDC and SDF to syn/outputs/ (never committed).
+# Run from the syn/ folder:
+#   genus -files genus.tcl -log logs/genus_mxattn_top                    (whole chip)
+#   TOP=mx_dot_unit genus -files genus.tcl -log logs/genus_mx_dot_unit   (one block)
+# TOP is mxattn_top (whole chip), mx_dot_unit, softermax_engine, or softermax
+# (Rohith's plain three-pass baseline, for the report's comparison).
+# Library paths come from lab_paths.tcl. Reports go to syn/reports/, the
+# netlist, SDC and SDF to syn/outputs/ (neither is committed).
 
-# ---- edit these three lines -------------------------------------------------
-set TOP       mx_dot_unit                       ;# mx_dot_unit, softermax_engine, mxattn_top, or softermax (baseline)
-set LIB_DIR   /path/to/your/65nm/stdcell/lib    ;# your lab's library folder
-set LIB_FILES {typical.lib}                     ;# the typical-corner .lib file name
-# -----------------------------------------------------------------------------
+source lab_paths.tcl
+set TOP mxattn_top
+if {[info exists env(TOP)]} { set TOP $env(TOP) }
 
 set SRCS(mx_dot_unit)      {mx_dot_unit.v score_conv.v}
 set SRCS(softermax_engine) {softermax_engine.v exp2q.v recip_div.v}
@@ -26,6 +29,7 @@ read_sdc constraints.sdc
 set_db syn_generic_effort medium
 set_db syn_map_effort     medium
 set_db syn_opt_effort     medium
+catch { set_db remove_assigns true }   ;# buffers instead of assign statements: cleaner netlist for Innovus
 syn_generic
 syn_map
 syn_opt

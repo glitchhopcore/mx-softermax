@@ -9,9 +9,8 @@
 //   in_* --> ctrl_fsm --> mx_dot_unit --score--> score_buf --> softermax_engine
 //                 \__________ sequencing, flags, out_last ___________/
 //
-// softermax_engine is Person B's block; its ports are fixed here (spec
-// section 10, "Engine interface"). tb/softermax_engine_stub.v stands in for
-// it until the real engine is ready.
+// softermax_engine's ports are fixed here (spec section 10, "Engine
+// interface"); tb/softermax_engine_stub.v has the same ports and timing.
 // ============================================================================
 module mxattn_top (
     input  wire        clk,

@@ -1,0 +1,11 @@
+reports/
+outputs/
+verify/
+logs/
+timingReports/
+*.log*
+*.cmd*
+*.enc*
+*.rpt
+*.old
+.timing_file*
