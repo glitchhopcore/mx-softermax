@@ -1,0 +1,170 @@
+module online_softermax (
+    input  logic clk,
+    input  logic rst,
+
+    // Input score interface
+    input  logic in_valid,
+    output logic in_ready,
+    input  logic signed [7:0] in_score,
+
+    // Output probability interface
+    output logic out_valid,
+    input  logic out_ready,
+    output logic [7:0] out_prob,
+
+    output logic busy
+);
+
+    //==================================================
+    // Parameters & FSM States (2 states instead of 3)
+    //==================================================
+    parameter N = 128;
+
+    localparam IDLE   = 1'b0;
+    localparam OUTPUT = 1'b1;
+
+    logic state;
+
+    //==================================================
+    // Memories & Counters
+    // (exp_mem is completely eliminated)
+    //==================================================
+    logic signed [7:0] score_mem [0:N-1];
+
+    logic [6:0] input_count;
+    logic [6:0] output_count;
+
+    //==================================================
+    // Running Maximum & Exponential Sum
+    //==================================================
+    logic signed [7:0] max_score;
+    logic [22:0] sum_exp;
+
+    //==================================================
+    // Helper Function: 32768 * 2^(-difference)
+    //==================================================
+    function automatic logic [16:0] exp2_neg;
+        input logic [8:0] difference;
+        begin
+            if (difference >= 16)
+                exp2_neg = 17'd0;
+            else
+                exp2_neg = 17'd32768 >> difference;
+        end
+    endfunction
+
+    //==================================================
+    // Combinational Online Sum Update (IDLE State)
+    //==================================================
+    logic signed [8:0] max_delta_signed;
+    logic signed [8:0] score_diff_signed;
+    logic [22:0] next_sum_exp;//UQ8.15 notation
+
+    always @(*) begin
+        max_delta_signed  = {in_score[7], in_score} - {max_score[7], max_score};
+        score_diff_signed = {max_score[7], max_score} - {in_score[7], in_score};
+
+        if (input_count == 0) begin
+            next_sum_exp = 23'd32768;
+        end
+        else if (in_score > max_score) begin
+            // Rescale old sum down by 2^(new_max - old_max), add 2^0 (32768)
+            if (max_delta_signed >= 23)
+                next_sum_exp = 23'd32768;
+            else
+                next_sum_exp = (sum_exp >> max_delta_signed[8:0]) + 23'd32768;
+        end
+        else begin
+            // Keep max, add 2^-(max - in_score)
+            next_sum_exp = sum_exp + {6'd0, exp2_neg(score_diff_signed[8:0])};
+        end
+    end
+
+    //==================================================
+    // Combinational Exponential & Normalization (OUTPUT)
+    //==================================================
+    logic signed [8:0] out_diff_signed;
+    logic [16:0] out_exp;
+    logic [24:0] numerator;
+    logic [24:0] rounded_numerator;
+    logic [24:0] quotient;
+
+    always @(*) begin
+        out_diff_signed   = {max_score[7], max_score} - {score_mem[output_count][7], score_mem[output_count]};
+        out_exp           = exp2_neg(out_diff_signed[8:0]);
+
+        numerator         = {8'b0, out_exp} << 7;
+        rounded_numerator = numerator + (sum_exp >> 1);
+
+        if (sum_exp != 0)
+            quotient = rounded_numerator / sum_exp;
+        else
+            quotient = 25'd0;
+    end
+
+    //==================================================
+    // Interface Signals
+    //==================================================
+    always @(*) begin
+        in_ready  = (state == IDLE);
+        busy      = (state != IDLE);
+        out_valid = (state == OUTPUT);
+        out_prob  = (state == OUTPUT) ? quotient[7:0] : 8'd0;
+    end
+
+    //==================================================
+    // Main Sequential Logic
+    //==================================================
+    always @(posedge clk or posedge rst) begin
+        if (rst) begin
+            state        <= IDLE;
+            input_count  <= 7'd0;
+            output_count <= 7'd0;
+            max_score    <= -8'sd128;
+            sum_exp      <= 23'd0;
+        end
+        else begin
+            case (state)
+                //--------------------------------------
+                // IDLE: Capture inputs & update running max/sum
+                //--------------------------------------
+                IDLE: begin
+                    if (in_valid && in_ready) begin
+                        score_mem[input_count] <= in_score;
+                        sum_exp                <= next_sum_exp;
+
+                        if (input_count == 0 || in_score > max_score)
+                            max_score <= in_score;
+
+                        if (input_count == N - 1) begin
+                            input_count  <= 7'd0;
+                            output_count <= 7'd0;
+                            state        <= OUTPUT;
+                        end
+                        else begin
+                            input_count <= input_count + 1'b1;
+                        end
+                    end
+                end
+
+                //--------------------------------------
+                // OUTPUT: Compute exp on-the-fly & divide
+                //--------------------------------------
+                OUTPUT: begin
+                    if (out_valid && out_ready) begin
+                        if (output_count == N - 1) begin
+                            output_count <= 7'd0;
+                            state        <= IDLE;
+                        end
+                        else begin
+                            output_count <= output_count + 1'b1;
+                        end
+                    end
+                end
+
+                default: state <= IDLE;
+            endcase
+        end
+    end
+
+endmodule
