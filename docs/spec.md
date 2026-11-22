@@ -14,7 +14,7 @@ This is v1.0. Every decision in Section 15 is frozen; changes go through the mai
 | Design | MX-Quantized Attention-Score Pipeline |
 | Version | 1.0 (frozen) |
 | Technology | 65 nm course PDK, standard cells only |
-| Owners | Person A: dot product, Python models, maintainer · Person B (Rohith): Softermax · Person C: control, top level, physical design |
+| Owners | Akash: dot product, Python models, maintainer · Rohith: Softermax · Akshat: control, top level, physical design |
 
 **Revision history**
 
