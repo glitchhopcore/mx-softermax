@@ -39,7 +39,8 @@ floorPlan -site $SITE -r 1.0 $UTIL $CORE_MARGIN $CORE_MARGIN $CORE_MARGIN $CORE_
 # inputs on the left edge, outputs on the right
 set ins {}; set outs {}
 foreach t [dbGet top.terms] {
-    if {[dbGet $t.direction] eq "output"} { lappend outs [dbGet $t.name] } else { lappend ins [dbGet $t.name] }
+    set pname [lindex [dbGet $t.name] 0]
+    if {[lindex [dbGet $t.direction] 0] eq "output"} { lappend outs $pname } else { lappend ins $pname }
 }
 setPinAssignMode -pinEditInBatch true
 editPin -side Left  -layer $PIN_LAYER -spreadType side -fixOverlap 1 -pin $ins
@@ -63,19 +64,20 @@ if {$TAP_CELL ne ""} { addWellTap -cell $TAP_CELL -cellInterval 30 -prefix WELLT
 
 # ---------------------------------------------------------------- 4. placement
 step "placement and pre-CTS optimization"
-setPlaceMode -timingDriven true
+setPlaceMode -timingDriven true -ignoreScan true
 placeDesign
 if {$TIE_CELLS ne ""} {
     setTieHiLoMode -cell $TIE_CELLS -maxFanout 8
     addTieHiLo -cell $TIE_CELLS -prefix TIE
 }
 optDesign -preCTS -outDir reports/opt_preCTS
+refinePlace
 safely "checkPlace" { checkPlace reports/${TOP}_place.rpt }
 
 # ---------------------------------------------------------------- 5. clock tree
 step "clock tree synthesis"
 create_ccopt_clock_tree_spec
-ccopt_design
+clock_opt_design
 optDesign -postCTS       -outDir reports/opt_postCTS
 optDesign -postCTS -hold -outDir reports/opt_postCTS
 
@@ -124,6 +126,8 @@ safely "DEF"        { defOut -floorplan -netlist -routing outputs/${TOP}.def }
 if {$GDS_MAP ne ""} {
     safely "GDS" { streamOut outputs/${TOP}.gds -mapFile $GDS_MAP -libName DesignLib -units 2000 -mode ALL }
 }
+setStreamOutMode -snapToMGrid true
+safely "GDS" { streamOut outputs/${TOP}.gds -structureName $TOP -mode ALL -outputMacros -merge /vlsi/pdk/course_pdk/tsmc_gp_65_stdio/tcbn65gplus_200a/TSMCHOME/digital/Back_End/gds/tcbn65gplus_140a/tcbn65gplus.gds }
 saveDesign outputs/${TOP}_final.enc
 
 safely "screenshot" { fit; dumpToGIF reports/${TOP}_layout.gif }
