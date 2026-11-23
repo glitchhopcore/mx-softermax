@@ -16,16 +16,12 @@ module softermax_q6_2 (
 );
 
     parameter N = 128;
-
     localparam IDLE   = 1'b0;
     localparam OUTPUT = 1'b1;
-
     logic state;
-
     logic signed [7:0] score_mem [0:N-1];
     logic [6:0] input_count;
     logic [6:0] output_count;
-
     logic signed [7:0] max_score; // Stored in Q6.2
     logic [22:0] sum_exp;         // Stored in UQ8.15 (1.0 = 32768)
 
