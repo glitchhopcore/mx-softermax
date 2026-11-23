@@ -72,9 +72,7 @@ module softermax (
     //==================================================
 
     logic signed [8:0] diff_signed;
-
     logic [8:0] diff_unsigned;
-
     logic [16:0] exp_result;
 
     //==================================================
@@ -82,9 +80,7 @@ module softermax (
     //==================================================
 
     logic [24:0] numerator;
-
     logic [24:0] rounded_numerator;
-
     logic [24:0] quotient;
 
     //==================================================
@@ -99,21 +95,13 @@ module softermax (
     //==================================================
 
     function automatic logic [16:0] exp2_integer;
-
         input logic [8:0] difference;
-
         begin
-
             if (difference >= 16)
-
                 exp2_integer = 17'd0;
-
             else
-
                 exp2_integer = 17'd32768 >> difference;
-
         end
-
     endfunction
 
     //==================================================
@@ -124,17 +112,13 @@ module softermax (
     //==================================================
 
     always@(*)begin
-
         diff_signed =
             {max_score[7], max_score}
             -
             {score_mem[exp_count][7],
              score_mem[exp_count]};
-
         diff_unsigned = diff_signed[8:0];
-
         exp_result = exp2_integer(diff_unsigned);
-
     end
 
     //==================================================
@@ -150,21 +134,14 @@ module softermax (
     //==================================================
 
     always@(*) begin
-
         numerator =
             {8'b0, exp_mem[output_count]} << 7;
-
         rounded_numerator =
             numerator + (sum_exp >> 1);
-
         if (sum_exp != 0)
-
             quotient = rounded_numerator / sum_exp;
-
         else
-
             quotient = 25'd0;
-
     end
 
     //==================================================
@@ -172,19 +149,12 @@ module softermax (
     //==================================================
 
     always@(*) begin
-
         in_ready = (state == IDLE);
-
         busy = (state != IDLE);
-
         out_valid = (state == OUTPUT);
-
         out_prob = 8'd0;
-
         if (state == OUTPUT)
-
             out_prob = quotient[7:0];
-
     end
 
     //==================================================
@@ -192,72 +162,42 @@ module softermax (
     //==================================================
 
     always@(posedge clk or posedge rst) begin
-
         if (rst) begin
-
             state        <= IDLE;
-
             input_count  <= 0;
             exp_count    <= 0;
             output_count <= 0;
-
             max_score    <= -8'sd128;
-
             sum_exp      <= 0;
-
         end
 
         else begin
-
             case (state)
-
                 //======================================
                 // IDLE
                 // Capture 128 signed scores
                 //======================================
-
                 IDLE: begin
-
                     if (in_valid && in_ready) begin
-
                         score_mem[input_count] <= in_score;
-
                         // First score initializes maximum
-
                         if (input_count == 0)
-
                             max_score <= in_score;
-
                         // Update maximum
-
                         else if (in_score > max_score)
-
                             max_score <= in_score;
-
                         // Last input score
-
                         if (input_count == 127) begin
-
                             input_count <= 0;
-
                             exp_count <= 0;
-
                             sum_exp <= 0;
-
                             state <= EXP;
-
                         end
-
                         else begin
-
                             input_count <= input_count + 1'b1;
-
                         end
-
                     end
-
                 end
-
 
                 //======================================
                 // EXP
@@ -265,29 +205,17 @@ module softermax (
                 //======================================
 
                 EXP: begin
-
                     exp_mem[exp_count] <= exp_result;
-
                     sum_exp <= sum_exp + exp_result;
-
                     // All 128 exponential values processed
-
                     if (exp_count == 127) begin
-
                         output_count <= 0;
-
                         state <= OUTPUT;
-
                     end
-
                     else begin
-
                         exp_count <= exp_count + 1'b1;
-
                     end
-
                 end
-
 
                 //======================================
                 // OUTPUT
@@ -295,44 +223,27 @@ module softermax (
                 //======================================
 
                 OUTPUT: begin
-
                     if (out_valid && out_ready) begin
-
                         // Last probability
-
                         if (output_count == 127) begin
-
                             output_count <= 0;
-
                             state <= IDLE;
-
                         end
-
                         else begin
-
                             output_count <= output_count + 1'b1;
-
                         end
-
                     end
-
                 end
-
 
                 //======================================
                 // Default
                 //======================================
 
                 default: begin
-
                     state <= IDLE;
-
                 end
-
-            endcase
-
-        end
-
+            endcase    
+        end 
     end
-
+    
 endmodule
