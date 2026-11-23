@@ -2,8 +2,7 @@
 # Run from the syn/ folder:
 #   genus -files genus.tcl -log logs/genus_mxattn_top                    (whole chip)
 #   TOP=mx_dot_unit genus -files genus.tcl -log logs/genus_mx_dot_unit   (one block)
-# TOP is mxattn_top (whole chip), mx_dot_unit, softermax_engine, or softermax
-# (Rohith's plain three-pass baseline, for the report's comparison).
+# TOP is mxattn_top (whole chip), mx_dot_unit, softermax_engine.
 # Library paths come from lab_paths.tcl. Reports go to syn/reports/, the
 # netlist, SDC and SDF to syn/outputs/ (neither is committed).
 
