@@ -1,0 +1,36 @@
+[*] GTKWave view for the report's waveform screenshots (pins only, so it works on
+[*] the RTL VCD and on both lab netlist VCDs). Open with:
+[*]   gtkwave pnr/outputs/mxattn_top_pnr.vcd docs/waves.gtkw
+[*] then use the From/To boxes (see docs/lab_runbook.md, step 8).
+[treeopen] tb_mxattn_top.
+[treeopen] tb_mxattn_top.dut.
+[sst_width] 220
+[signals_width] 190
+[sst_expanded] 1
+[size] 1600 900
+@200
+-Inputs
+@28
+tb_mxattn_top.dut.clk
+tb_mxattn_top.dut.rst_n
+tb_mxattn_top.dut.in_valid
+tb_mxattn_top.dut.in_ready
+tb_mxattn_top.dut.load_query
+tb_mxattn_top.dut.row_last
+@22
+tb_mxattn_top.dut.scale_in[7:0]
+tb_mxattn_top.dut.in_data[63:0]
+@200
+-
+-Outputs
+@28
+tb_mxattn_top.dut.out_valid
+@24
+tb_mxattn_top.dut.out_prob[7:0]
+@28
+tb_mxattn_top.dut.out_last
+tb_mxattn_top.dut.flag_nan
+tb_mxattn_top.dut.flag_sat
+tb_mxattn_top.dut.flag_len
+[pattern_trace] 1
+[pattern_trace] 0

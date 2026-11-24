@@ -27,6 +27,26 @@ All verification stages match the bit-accurate Python golden model (`model/mx_do
 | **Post-PnR SDF Sim (`mxattn_top`)** | Full check (`bash tb/run_gate.sh pnr`) | **574 / 574 PASS** (outputs & flags) | `0` |
 | **Post-PnR VCD Row Dump** | Row 2 (`cycles 1596–1826`, `145` outputs) | **145 / 145 PASS** | `0` |
 
+### Testbench Waveforms (row 2: 16 keys, cycles 1596–1826)
+
+The VCD runs dump one complete row: 8 query beats, 128 key beats with random input gaps, the Softermax finalize, and 16 probabilities. The testbench is cycle-identical on RTL and on both netlists, so all views share the same timestamps. Signals are the chip's pins (`docs/waves.gtkw`; for Xcelium netlist VCDs, `tb/vcd_ports.py` makes a pins-only copy GTKWave can read).
+
+**Figure A — whole row, post-route netlist with SDF delays (7986–9135 ns).** Query load (`load_query` high for 8 beats), key stream with gaps on `in_valid`, `in_ready` low while Softermax finalizes (the next row's first beat waits: back-pressure), then 16 outputs ending in `out_last`.
+
+![Whole row, post-route](figures/wave_a_whole_row_postroute.png)
+
+**Figure B — query load and first keys, RTL (7986–8130 ns).** `load_query` marks the 8 query beats; key beats follow; each low pulse on `in_valid` is a deliberate gap and no beat is lost.
+
+![Query load and first keys](figures/wave_b_query_load_rtl.png)
+
+**Figure C — end of keys to outputs, RTL (8800–9125 ns).** `row_last` on the 128th key beat; `in_ready` drops for the 14-cycle drain and 17-cycle reciprocal, then the 16-cycle output burst.
+
+![End of keys to outputs](figures/wave_c_end_of_keys_to_outputs_rtl.png)
+
+**Figure D — output burst, RTL (9005–9120 ns).** Probabilities in UQ1.7 (128 = 1.0): 8, 16, 7, 7, 4, 7, 10, 8, 8, 8, 8, 2, 8, 10, 8, 8; sum 127/128 (rounding). Equal neighbours draw as one box. `out_last` marks the 16th.
+
+![Output burst](figures/wave_d_output_burst_rtl.png)
+
 ## 3. Logic Synthesis Results (Genus, 200 MHz)
 
 | Metric | `mx_dot_unit` | `mxattn_top` (Full Chip) |
@@ -72,6 +92,8 @@ All verification stages match the bit-accurate Python golden model (`model/mx_do
 | **Top-level total (`mxattn_top`)** | **`41,054`** | **`10,257`** | **`44,339.0`** | **`100.0%`** |
 
 ### Routed Layout
+
+![Routed layout of mxattn_top](mxattn_top_layout.gif)
 
 
 

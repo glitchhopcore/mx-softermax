@@ -116,15 +116,36 @@ Good: `reports/mxattn_top_power_vcd.rpt`.
 
 ## 8. Waveform screenshots for the report
 
-Open a VCD in SimVision, or with `gtkwave syn/outputs/mxattn_top_syn.vcd`. Add `clk`, `in_valid`, `in_ready`, `load_query`, `row_last`, `in_data`, `out_valid`, `out_prob` and `out_last`, then take two shots:
-1. Keys streaming in: the 8-beat bursts.
-2. The output burst: 16 probabilities with `out_last` on the last one.
+The VCDs hold one 16-key row: the query load, the key stream, and the output burst. `docs/waves.gtkw` sets up the view: the chip's pins, data buses in hex, `out_prob` in decimal.
 
-For a clean RTL shot with readable internal names:
 ```bash
+gtkwave pnr/outputs/mxattn_top_pnr.vcd docs/waves.gtkw    # or syn/outputs/mxattn_top_syn.vcd
+```
+
+Type each window into the **From** / **To** boxes at the top, then screenshot the signal and wave panes:
+
+| Figure | From | To | Shows |
+|---|---|---|---|
+| A: whole row | 7986 ns | 9135 ns | 8 query beats, 128 key beats with random gaps, the busy stretch, 16 outputs |
+| B: query load and first keys | 7986 ns | 8130 ns | `load_query` high for 8 beats, then key beats; a gap wherever `in_valid` drops |
+| C: end of keys to outputs | 8800 ns | 9125 ns | `row_last`, `in_ready` low while Softermax finalizes, then the output burst |
+| D: output burst | 9005 ns | 9120 ns | 16 probabilities (8, 16, 7, 7, 4, ...; equal neighbours merge into one box), `out_last` on the last |
+
+**If GTKWave stops with `$VAR parse error ... u_score_conv.align_76_22`:** Xcelium wrote some internal netlist signals in a form GTKWave can't parse. The VCD is fine; Genus and Innovus read it for power. Make a pins-only copy and open that:
+```bash
+mkdir -p build
+python3 tb/vcd_ports.py pnr/outputs/mxattn_top_pnr.vcd build/pnr_pins.vcd
+gtkwave build/pnr_pins.vcd docs/waves.gtkw
+```
+
+The times are the same in the RTL, synthesized and routed VCDs (seed 1). Check the line `VCD: row 2 dumped ..., cycles 1596 to 1826` in `<stage>/outputs/gate_vcd.log`; another seed shifts the times. In the routed VCD, outputs change a fraction of a nanosecond after each clock edge: real cell and wire delays, worth one sentence in the report.
+
+No GTKWave on the lab machine: copy the VCD to a laptop (`scp`) and install it there (`sudo apt install gtkwave`). Or make an RTL VCD locally; it gives the same picture with readable internal names:
+```bash
+python3 model/gen_top_vectors.py --seed 1
 iverilog -g2005 -DFULL -DVCD=\"build/rtl.vcd\" -I vectors -s tb_mxattn_top -o build/rtl.vvp tb/tb_mxattn_top.v \
   rtl/mxattn_top.v rtl/ctrl_fsm.v rtl/score_buf.v rtl/mx_dot_unit.v rtl/score_conv.v rtl/softermax_engine.v rtl/exp2q.v rtl/recip_div.v
-vvp -n build/rtl.vvp && gtkwave build/rtl.vcd
+vvp -n build/rtl.vvp +seed=1 && gtkwave build/rtl.vcd docs/waves.gtkw
 ```
 
 ## 9. Numbers for the report
